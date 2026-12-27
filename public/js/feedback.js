@@ -1,6 +1,64 @@
-/* Halaman Feedback — pengiriman rating dan komentar dengan loading bouncing dots & validasi exaggeration. */
+/* Halaman Feedback — pengiriman rating dan komentar, validasi exaggeration, serta pagination 4 per halaman. */
 (function () {
   'use strict';
+
+  /**
+   * Menyusun deret item pagination berupa angka halaman dan penanda '...' (ellipsis).
+   * Contoh untuk totalHalaman = 20:
+   * - halamanAktif 1..4   -> [1, 2, 3, 4, 5, 6, '...', 20]
+   * - halamanAktif 10     -> [1, '...', 8, 9, 10, 11, 12, '...', 20]
+   * - halamanAktif 17..20 -> [1, '...', 15, 16, 17, 18, 19, 20]
+   */
+  function susunItemHalaman(halamanAktif, totalHalaman) {
+    var total = Number.parseInt(totalHalaman, 10) || 0;
+    if (total <= 0) return [];
+    var aktif = Math.max(1, Math.min(total, Number.parseInt(halamanAktif, 10) || 1));
+
+    var daftar = [];
+    var i;
+
+    if (total <= 7) {
+      for (i = 1; i <= total; i += 1) daftar.push(i);
+      return daftar;
+    }
+
+    var kandidat = [1];
+    if (aktif <= 4) {
+      for (i = 2; i <= 6; i += 1) kandidat.push(i);
+    } else if (aktif >= total - 3) {
+      for (i = total - 5; i <= total - 1; i += 1) kandidat.push(i);
+    } else {
+      for (i = aktif - 2; i <= aktif + 2; i += 1) kandidat.push(i);
+    }
+    kandidat.push(total);
+
+    var unik = [];
+    kandidat.forEach(function (angka) {
+      if (angka >= 1 && angka <= total && unik.indexOf(angka) === -1) {
+        unik.push(angka);
+      }
+    });
+    unik.sort(function (a, b) { return a - b; });
+
+    for (i = 0; i < unik.length; i += 1) {
+      if (i > 0) {
+        var selisih = unik[i] - unik[i - 1];
+        if (selisih === 2) {
+          daftar.push(unik[i - 1] + 1);
+        } else if (selisih > 2) {
+          daftar.push('...');
+        }
+      }
+      daftar.push(unik[i]);
+    }
+
+    return daftar;
+  }
+
+  if (typeof module === 'object' && module && module.exports && typeof document === 'undefined') {
+    module.exports = { susunItemHalaman: susunItemHalaman };
+    return;
+  }
 
   var form = document.getElementById('formulirFeedback');
   var kotakPesan = document.getElementById('pesanFeedback');
@@ -13,8 +71,12 @@
   var rataRataEl = document.getElementById('rataRata');
   var jumlahEl = document.getElementById('jumlahFeedback');
   var daftarEl = document.getElementById('daftarFeedback');
+  var statusMuatEl = document.getElementById('statusMuatFeedback');
+  var paginasiEl = document.getElementById('paginasiFeedback');
 
   var LABEL = ['', 'Sangat kurang', 'Kurang', 'Cukup', 'Puas', 'Sangat puas'];
+  var halamanSaatIni = 1;
+  var sedangMemuatDaftar = false;
 
   function tampilkanPesan(jenis, teks) {
     kotakPesan.className = 'pesan terlihat ' + jenis;
@@ -32,28 +94,144 @@
     return '★'.repeat(jumlah) + '☆'.repeat(5 - jumlah);
   }
 
-  function muatFeedback() {
-    daftarEl.innerHTML = '';
-    daftarEl.appendChild(BFB.buatMemuatTitik('Memuat data feedback...'));
+  function setStatusMemuatHalaman(aktif, halamanTujuan) {
+    sedangMemuatDaftar = aktif;
+    var punyaKartuLama = Boolean(daftarEl.querySelector('.item-feedback'));
 
-    return fetch('/api/feedback')
+    if (aktif) {
+      if (punyaKartuLama) {
+        var tinggi = Math.ceil(daftarEl.getBoundingClientRect().height);
+        if (tinggi > 0) daftarEl.style.minHeight = tinggi + 'px';
+        daftarEl.classList.add('sedang-memuat-halaman');
+        if (statusMuatEl) {
+          statusMuatEl.innerHTML = '';
+          statusMuatEl.appendChild(BFB.buatMemuatTitik('Memuat halaman ' + halamanTujuan + '...'));
+          statusMuatEl.hidden = false;
+        }
+        if (paginasiEl) {
+          Array.prototype.forEach.call(paginasiEl.querySelectorAll('button'), function (btn) {
+            btn.disabled = true;
+          });
+        }
+      } else {
+        daftarEl.innerHTML = '';
+        daftarEl.appendChild(BFB.buatMemuatTitik('Memuat data feedback...'));
+      }
+      return;
+    }
+
+    daftarEl.classList.remove('sedang-memuat-halaman');
+    daftarEl.style.minHeight = '';
+    if (statusMuatEl) {
+      statusMuatEl.hidden = true;
+      statusMuatEl.innerHTML = '';
+    }
+  }
+
+  function gambarPaginasi(halaman, totalHalaman) {
+    if (!paginasiEl) return;
+    paginasiEl.innerHTML = '';
+
+    // Bila belum ada feedback atau total feedback <= 4 (totalHalaman <= 1), sembunyikan pagination.
+    if (!totalHalaman || totalHalaman <= 1) {
+      paginasiEl.hidden = true;
+      return;
+    }
+
+    paginasiEl.hidden = false;
+
+    var tombolSebelum = document.createElement('button');
+    tombolSebelum.type = 'button';
+    tombolSebelum.className = 'tombol-arah-halaman';
+    tombolSebelum.textContent = 'Sebelumnya';
+    tombolSebelum.setAttribute('aria-label', 'Halaman feedback sebelumnya');
+    tombolSebelum.disabled = halaman <= 1;
+    tombolSebelum.addEventListener('click', function () {
+      if (halaman > 1 && !sedangMemuatDaftar) {
+        muatFeedback(halaman - 1, true);
+      }
+    });
+    paginasiEl.appendChild(tombolSebelum);
+
+    var itemHalaman = susunItemHalaman(halaman, totalHalaman);
+    itemHalaman.forEach(function (item) {
+      if (item === '...') {
+        var elipsis = document.createElement('span');
+        elipsis.className = 'elipsis-halaman';
+        elipsis.setAttribute('aria-hidden', 'true');
+        elipsis.textContent = '…';
+        paginasiEl.appendChild(elipsis);
+        return;
+      }
+
+      var tombolNomor = document.createElement('button');
+      tombolNomor.type = 'button';
+      tombolNomor.className = 'tombol-halaman' + (item === halaman ? ' aktif' : '');
+      tombolNomor.setAttribute('data-halaman', String(item));
+      tombolNomor.setAttribute('aria-label', 'Halaman ' + item);
+      if (item === halaman) {
+        tombolNomor.setAttribute('aria-current', 'page');
+      }
+
+      var spanNomor = document.createElement('span');
+      spanNomor.className = 'nomor-halaman';
+      spanNomor.textContent = String(item);
+      tombolNomor.appendChild(spanNomor);
+
+      tombolNomor.addEventListener('click', function () {
+        if (item !== halaman && !sedangMemuatDaftar) {
+          muatFeedback(item, true);
+        }
+      });
+
+      paginasiEl.appendChild(tombolNomor);
+    });
+
+    var tombolBerikut = document.createElement('button');
+    tombolBerikut.type = 'button';
+    tombolBerikut.className = 'tombol-arah-halaman';
+    tombolBerikut.textContent = 'Berikutnya';
+    tombolBerikut.setAttribute('aria-label', 'Halaman feedback berikutnya');
+    tombolBerikut.disabled = halaman >= totalHalaman;
+    tombolBerikut.addEventListener('click', function () {
+      if (halaman < totalHalaman && !sedangMemuatDaftar) {
+        muatFeedback(halaman + 1, true);
+      }
+    });
+    paginasiEl.appendChild(tombolBerikut);
+  }
+
+  function muatFeedback(halamanDiminta, dariKlikPaginasi) {
+    var target = Number.parseInt(halamanDiminta, 10);
+    if (!Number.isInteger(target) || target < 1) target = 1;
+
+    setStatusMemuatHalaman(true, target);
+
+    return fetch('/api/feedback?page=' + encodeURIComponent(String(target)))
       .then(function (res) {
         if (!res.ok) throw new Error('Gagal memuat feedback');
         return res.json();
       })
       .then(function (data) {
-        rataRataEl.textContent = data.jumlah ? data.rataRata + ' / 5' : '—';
-        jumlahEl.textContent = data.jumlah;
+        setStatusMemuatHalaman(false, target);
+
+        var jumlahTotal = Number(data.jumlah) || 0;
+        var totalHalaman = Number(data.totalHalaman) || (jumlahTotal > 0 ? Math.ceil(jumlahTotal / 4) : 0);
+        halamanSaatIni = Number(data.halaman) || 1;
+
+        rataRataEl.textContent = jumlahTotal ? data.rataRata + ' / 5' : '—';
+        jumlahEl.textContent = jumlahTotal;
         daftarEl.innerHTML = '';
 
         if (!data.daftar || !data.daftar.length) {
           daftarEl.innerHTML = '<p class="tidak-ada">Belum ada feedback yang masuk.</p>';
+          gambarPaginasi(1, 0);
           return;
         }
 
-        data.daftar.forEach(function (item) {
+        data.daftar.slice(0, 4).forEach(function (item) {
           var kartu = document.createElement('div');
-          kartu.className = 'kartu';
+          kartu.className = 'kartu item-feedback';
 
           var judul = document.createElement('div');
           judul.style.display = 'flex';
@@ -85,9 +263,20 @@
           kartu.appendChild(waktu);
           daftarEl.appendChild(kartu);
         });
+
+        gambarPaginasi(halamanSaatIni, totalHalaman);
+
+        if (dariKlikPaginasi && paginasiEl && !paginasiEl.hidden) {
+          var tombolAktifBaru = paginasiEl.querySelector('button[data-halaman="' + halamanSaatIni + '"]');
+          if (tombolAktifBaru && tombolAktifBaru.focus) {
+            tombolAktifBaru.focus();
+          }
+        }
       })
       .catch(function () {
+        setStatusMemuatHalaman(false, target);
         daftarEl.innerHTML = '<p class="tidak-ada">Data feedback tidak dapat dimuat.</p>';
+        gambarPaginasi(1, 0);
       });
   }
 
@@ -204,7 +393,7 @@
           tampilkanPesan('pesan-sukses', hasil.data.pesan);
           form.reset();
           nilaiRating.textContent = 'Belum ada rating dipilih';
-          return muatFeedback();
+          return muatFeedback(1, false);
         }
         tampilkanPesan('pesan-galat', hasil.data.error || 'Feedback gagal dikirim.');
       })
@@ -216,5 +405,5 @@
       });
   });
 
-  muatFeedback();
+  muatFeedback(1, false);
 })();

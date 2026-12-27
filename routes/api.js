@@ -66,16 +66,28 @@ router.post('/pesanan', (req, res) => {
   }
 });
 
-/** GET /api/feedback — ringkasan dan daftar masukan konsumen terbaru. */
+/** GET /api/feedback — ringkasan global dan daftar masukan konsumen terbaru per halaman (4 per halaman). */
 router.get('/feedback', (req, res) => {
   try {
-    const daftar = storage.daftarFeedback();
-    const jumlah = daftar.length;
-    const total = daftar.reduce((jumlahkan, item) => jumlahkan + Number(item.rating || 0), 0);
+    const PER_HALAMAN = 4;
+    const daftarSemua = storage.daftarFeedback();
+    const jumlah = daftarSemua.length;
+    const total = daftarSemua.reduce((jumlahkan, item) => jumlahkan + Number(item.rating || 0), 0);
+    const rataRata = jumlah ? Math.round((total / jumlah) * 10) / 10 : 0;
+
+    const pageMentah = req.query && req.query.page !== undefined ? String(req.query.page).trim() : '1';
+    const halamanDiminta = /^[1-9]\d*$/.test(pageMentah) ? Number.parseInt(pageMentah, 10) : 1;
+    const totalHalaman = jumlah > 0 ? Math.ceil(jumlah / PER_HALAMAN) : 0;
+    const halaman = totalHalaman > 0 ? Math.min(halamanDiminta, totalHalaman) : 1;
+    const awal = (halaman - 1) * PER_HALAMAN;
+
     res.json({
       jumlah,
-      rataRata: jumlah ? Math.round((total / jumlah) * 10) / 10 : 0,
-      daftar: daftar.slice(0, 20).map((item) => ({
+      rataRata,
+      halaman,
+      perHalaman: PER_HALAMAN,
+      totalHalaman,
+      daftar: daftarSemua.slice(awal, awal + PER_HALAMAN).map((item) => ({
         id: item.id,
         waktu: item.waktu,
         nama: item.nama || 'Anonim',

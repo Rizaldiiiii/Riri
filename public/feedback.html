@@ -36,10 +36,10 @@
       <p>Masukan Anda membantu kami meningkatkan kualitas produk dan layanan. Berikan rating 1 sampai 5 beserta komentar Anda.</p>
     </section>
 
-    <section class="bagian grid grid-2">
+    <section class="bagian grid grid-2 tata-feedback">
       <form class="kartu formulir" id="formulirFeedback" novalidate>
         <div class="bidang">
-          <span class="bantuan" id="labelRating">Rating Anda <span aria-hidden="true">*</span></span>
+          <span class="label-bidang" id="labelRating">Rating Anda <span aria-hidden="true">*</span></span>
           <div class="pilihan-rating" role="radiogroup" aria-labelledby="labelRating">
             <input type="radio" id="rating5" name="rating" value="5" required><label for="rating5" title="5 — Sangat puas" aria-label="5 dari 5">&#9733;</label>
             <input type="radio" id="rating4" name="rating" value="4"><label for="rating4" title="4 — Puas" aria-label="4 dari 5">&#9733;</label>
@@ -78,9 +78,11 @@
           <p class="teks-redup spasi-atas">Ringkasan feedback ditampilkan berdasarkan data yang tersimpan pada server.</p>
         </div>
 
-        <div class="kartu">
+        <div class="kartu" id="kartuDaftarFeedback">
           <div class="judul-bagian"><h2>Feedback Terbaru</h2></div>
+          <div class="status-muat-feedback" id="statusMuatFeedback" hidden></div>
           <div id="daftarFeedback"><p class="tidak-ada">Memuat data feedback...</p></div>
+          <nav class="paginasi-feedback" id="paginasiFeedback" aria-label="Pagination feedback" hidden></nav>
         </div>
       </div>
     </section>
