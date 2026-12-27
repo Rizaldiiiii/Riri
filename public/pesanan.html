@@ -36,6 +36,29 @@
       <p>Isi formulir berikut untuk melakukan pemesanan. Pesanan akan tersimpan dan diproses oleh pengelola BanaFitBrow.</p>
     </section>
 
+    <section class="panel-sukses" id="panelSuksesPesanan" role="region" aria-labelledby="judulSuksesPesanan" tabindex="-1" hidden>
+      <div class="panel-sukses-kepala">
+        <div class="panel-sukses-identitas">
+          <span class="ikon-sukses" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.5l4.5 4.5L19 7.5"></path>
+            </svg>
+          </span>
+          <div>
+            <h2 id="judulSuksesPesanan">Pesanan Berhasil Disimpan</h2>
+            <p class="panel-sukses-subteks" id="subteksSuksesPesanan">Tim BanaFitBrow akan memproses pesanan Anda dan menghubungi melalui WhatsApp.</p>
+          </div>
+        </div>
+        <button type="button" class="tombol-ikon-tutup" id="tombolSilangSukses" aria-label="Tutup panel pesanan berhasil">&times;</button>
+      </div>
+
+      <dl class="ringkasan-sukses" id="ringkasanSuksesPesanan"></dl>
+
+      <div class="panel-sukses-aksi">
+        <button type="button" class="tombol tombol-utama" id="tombolSelesaiSukses">Selesai &amp; Buat Pesanan Baru</button>
+      </div>
+    </section>
+
     <section class="bagian grid grid-2">
       <form class="kartu formulir" id="formulirPesanan" novalidate>
         <div class="bidang">
@@ -80,13 +103,17 @@
         </div>
 
         <div class="bidang" id="bidangAntar" hidden>
-          <label for="alamat">Alamat Lengkap Tujuan Pengantaran <span aria-hidden="true">*</span></label>
-          <textarea id="alamat" name="alamat" minlength="10" maxlength="300" placeholder="Contoh: Jl. Melati No. 10, Kelurahan Sukamaju, Kota Bandung"></textarea>
-          <span class="bantuan">Isi alamat lengkap tujuan pengantaran, antara 10 sampai 300 karakter.</span>
+          <div class="sub-bidang" id="subBidangAlamat">
+            <label for="alamat">Alamat Lengkap Tujuan Pengantaran <span aria-hidden="true">*</span></label>
+            <textarea id="alamat" name="alamat" minlength="10" maxlength="300" placeholder="Contoh: Jl. Melati No. 10, Kelurahan Sukamaju, Kota Bandung"></textarea>
+            <span class="bantuan">Isi alamat lengkap tujuan pengantaran, antara 10 sampai 300 karakter.</span>
+          </div>
 
-          <label for="lokasiUrl">Tautan Lokasi Google Maps</label>
-          <input type="url" id="lokasiUrl" name="lokasiUrl" maxlength="500" placeholder="https://maps.app.goo.gl/...">
-          <span class="bantuan">Maksimal 500 karakter. Tautan harus berawalan http:// atau https://. Jarak dan ongkos kirim akan dihitung serta dikonfirmasi oleh pengelola.</span>
+          <div class="sub-bidang" id="subBidangLokasi">
+            <label for="lokasiUrl">Tautan Lokasi Google Maps</label>
+            <input type="url" id="lokasiUrl" name="lokasiUrl" maxlength="500" placeholder="https://maps.app.goo.gl/...">
+            <span class="bantuan">Maksimal 500 karakter. Tautan harus berawalan http:// atau https://. Jarak dan ongkos kirim akan dihitung serta dikonfirmasi oleh pengelola.</span>
+          </div>
         </div>
 
         <div class="bidang">

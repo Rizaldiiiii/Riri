@@ -1,14 +1,21 @@
 /* =========================================================================
    BanaFitBrow — skrip bersama seluruh halaman
-   - Mengaktifkan menu navigasi pada tampilan ponsel
+   - Navigasi mobile-first + Squash and Stretch tiap pindah nav
+   - Rubber banding halus saat mencapai batas atas/bawah scroll vertikal
+   - Tilt halus hero beranda pada perangkat dengan hover presisi
+   - Komponen loading bouncing dots & utilitas validasi exaggeration
    - Memuat konfigurasi produk dari /api/produk
-   - Me-render data ke elemen yang ditandai data-kunci / data-render
    ========================================================================= */
 (function () {
   'use strict';
 
   var cacheKonfigurasi = null;
   var permintaan = null;
+  var timerNavigasi = null;
+
+  function kurangiGerak() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
 
   function ambilNilai(objek, jalur) {
     return String(jalur)
@@ -53,6 +60,137 @@
       });
     } catch (err) {
       return iso;
+    }
+  }
+
+  /* --- Komponen Loading Bouncing Dots ----------------------------------- */
+  function buatTitikMemantul() {
+    var grup = el('span', 'titik-memantul');
+    grup.setAttribute('aria-hidden', 'true');
+    grup.appendChild(document.createElement('span'));
+    grup.appendChild(document.createElement('span'));
+    grup.appendChild(document.createElement('span'));
+    return grup;
+  }
+
+  function buatMemuatTitik(teks) {
+    var bungkus = el('span', 'memuat-bungkus');
+    bungkus.setAttribute('role', 'status');
+    bungkus.setAttribute('aria-live', 'polite');
+    bungkus.appendChild(buatTitikMemantul());
+    bungkus.appendChild(el('span', null, teks || 'Memuat data...'));
+    return bungkus;
+  }
+
+  function setTombolMemuat(tombol, aktif, teksMemuat) {
+    if (!tombol) return;
+    if (aktif) {
+      if (!tombol._sedangMemuat) {
+        var lebar = Math.ceil(tombol.getBoundingClientRect().width);
+        if (lebar > 0) tombol.style.minWidth = lebar + 'px';
+        tombol._teksAsli = tombol.textContent;
+        tombol._ariaLabelAsli = tombol.getAttribute('aria-label');
+        tombol._sedangMemuat = true;
+      }
+      var label = teksMemuat || 'Memproses...';
+      tombol.disabled = true;
+      tombol.classList.add('sedang-memuat');
+      tombol.setAttribute('aria-busy', 'true');
+      tombol.setAttribute('aria-label', label);
+      tombol.innerHTML = '';
+      tombol.appendChild(buatTitikMemantul());
+      tombol.appendChild(el('span', null, label));
+      return;
+    }
+
+    tombol.disabled = false;
+    tombol.classList.remove('sedang-memuat');
+    tombol.removeAttribute('aria-busy');
+    if (tombol._sedangMemuat) {
+      tombol.textContent = tombol._teksAsli || '';
+      if (tombol._ariaLabelAsli) {
+        tombol.setAttribute('aria-label', tombol._ariaLabelAsli);
+      } else {
+        tombol.removeAttribute('aria-label');
+      }
+      tombol.style.minWidth = '';
+      tombol._sedangMemuat = false;
+    }
+  }
+
+  /* --- Utilitas Exaggeration (Validasi Form & BVA) ---------------------- */
+  function picuGetar(target) {
+    if (!target || kurangiGerak()) return;
+    target.classList.remove('getar-salah');
+    void target.offsetWidth;
+    target.classList.add('getar-salah');
+  }
+
+  function cariWadahBidang(kontrol, opsi) {
+    if (opsi && opsi.wadah) return opsi.wadah;
+    if (!kontrol || !kontrol.closest) return kontrol ? kontrol.parentElement : null;
+    return kontrol.closest('.sub-bidang') || kontrol.closest('.bidang') || kontrol.parentElement;
+  }
+
+  function tandaiKolomSalah(kontrol, pesan, opsi) {
+    if (!kontrol) return;
+    var pengaturan = opsi || {};
+    var wadah = cariWadahBidang(kontrol, pengaturan);
+    var targetGaya = pengaturan.kelompok ? (pengaturan.kelompokEl || wadah) : kontrol;
+    var kunci = pengaturan.kunci || kontrol.id || kontrol.name || 'bidang';
+    var idGalat = 'galat-' + kunci;
+
+    kontrol.setAttribute('aria-invalid', 'true');
+    if (pengaturan.kelompok && targetGaya) {
+      targetGaya.setAttribute('aria-invalid', 'true');
+      targetGaya.classList.add('kelompok-galat');
+    } else {
+      kontrol.classList.add('kolom-galat');
+    }
+
+    if (wadah && pesan) {
+      var kotakGalat = document.getElementById(idGalat);
+      if (!kotakGalat) {
+        kotakGalat = el('span', 'pesan-kolom-galat');
+        kotakGalat.id = idGalat;
+        kotakGalat.setAttribute('role', 'alert');
+        if (pengaturan.setelahEl && pengaturan.setelahEl.parentNode) {
+          pengaturan.setelahEl.parentNode.insertBefore(kotakGalat, pengaturan.setelahEl.nextSibling);
+        } else {
+          wadah.appendChild(kotakGalat);
+        }
+      }
+      kotakGalat.textContent = pesan;
+      kotakGalat.hidden = false;
+      kontrol.setAttribute('aria-describedby', idGalat);
+    }
+
+    picuGetar(targetGaya || kontrol);
+  }
+
+  function hapusKolomSalah(kontrol, opsi) {
+    if (!kontrol) return;
+    var pengaturan = opsi || {};
+    var wadah = cariWadahBidang(kontrol, pengaturan);
+    var targetGaya = pengaturan.kelompok ? (pengaturan.kelompokEl || wadah) : kontrol;
+    var kunci = pengaturan.kunci || kontrol.id || kontrol.name || 'bidang';
+    var idGalat = 'galat-' + kunci;
+
+    kontrol.removeAttribute('aria-invalid');
+    kontrol.classList.remove('kolom-galat', 'getar-salah');
+
+    if (targetGaya) {
+      targetGaya.removeAttribute('aria-invalid');
+      targetGaya.classList.remove('kelompok-galat', 'getar-salah');
+    }
+
+    var kotakGalat = document.getElementById(idGalat);
+    if (kotakGalat) {
+      kotakGalat.hidden = true;
+      kotakGalat.textContent = '';
+    }
+    if (kontrol.getAttribute('aria-describedby') === idGalat) {
+      kontrol.removeAttribute('aria-describedby');
     }
   }
 
@@ -165,6 +303,59 @@
     }
   };
 
+  function tampilkanMemuatAwal() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-render]'), function (node) {
+      var jenis = node.getAttribute('data-render');
+      if (jenis === 'produkPilihan') {
+        if (!node.children.length) {
+          var opsi = document.createElement('option');
+          opsi.value = '';
+          opsi.textContent = 'Memuat produk...';
+          node.appendChild(opsi);
+        }
+        return;
+      }
+      if (jenis === 'daftar' || jenis === 'daftarBerterakan') {
+        if (!node.children.length) {
+          var li = document.createElement('li');
+          li.setAttribute('data-memuat-awal', '1');
+          li.appendChild(buatMemuatTitik('Memuat data...'));
+          node.appendChild(li);
+        }
+        return;
+      }
+      if (jenis === 'varian' || jenis === 'gizi' || jenis === 'media' || jenis === 'ringkasanGizi') {
+        if (!node.children.length) {
+          var indikator = buatMemuatTitik('Memuat data...');
+          indikator.setAttribute('data-memuat-awal', '1');
+          node.appendChild(indikator);
+        }
+      }
+    });
+
+    var daftarBahan = document.getElementById('daftarBahan');
+    if (daftarBahan && !daftarBahan.children.length) {
+      var tr = document.createElement('tr');
+      tr.setAttribute('data-memuat-awal', '1');
+      var td = document.createElement('td');
+      td.colSpan = 2;
+      td.appendChild(buatMemuatTitik('Memuat daftar bahan...'));
+      tr.appendChild(td);
+      daftarBahan.appendChild(tr);
+    }
+  }
+
+  function bersihkanMemuatAwal() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-memuat-awal]'), function (node) {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('select[data-render="produkPilihan"]'), function (sel) {
+      if (sel.options.length === 1 && sel.options[0].textContent === 'Memuat produk...') {
+        sel.options[0].textContent = '— Pilih produk —';
+      }
+    });
+  }
+
   function terapkanKonfigurasi(cfg) {
     var berkasKunci = document.querySelectorAll('[data-kunci]');
     Array.prototype.forEach.call(berkasKunci, function (node) {
@@ -206,37 +397,298 @@
   }
 
   function siapkanHalaman() {
+    if (!cacheKonfigurasi) tampilkanMemuatAwal();
     return konfigurasi()
       .then(function (cfg) {
+        bersihkanMemuatAwal();
         terapkanKonfigurasi(cfg);
         document.dispatchEvent(new CustomEvent('bfb:siap', { detail: cfg }));
         return cfg;
       })
       .catch(function (err) {
         console.error(err);
+        bersihkanMemuatAwal();
         tampilkanGalat('Data produk tidak dapat dimuat. Pastikan server berjalan, lalu muat ulang halaman.');
         document.dispatchEvent(new CustomEvent('bfb:siap', { detail: null }));
       });
   }
 
-  /* --- Navigasi --------------------------------------------------------- */
+  /* --- Prinsip UX 1: Navigasi & Squash and Stretch ---------------------- */
+  function pantulkanNav(elemen) {
+    if (!elemen || kurangiGerak()) return;
+    elemen.classList.remove('nav-memantul');
+    void elemen.offsetWidth;
+    elemen.classList.add('nav-memantul');
+  }
+
   function aturNavigasi() {
     var tombol = document.getElementById('tombolMenu');
     var nav = document.getElementById('navigasi');
+
+    if (tombol) {
+      tombol.addEventListener('animationend', function () {
+        tombol.classList.remove('nav-memantul');
+      });
+      tombol.addEventListener('pointerdown', function () {
+        pantulkanNav(tombol);
+      });
+    }
+
     if (tombol && nav) {
-      tombol.addEventListener('click', function () {
+      tombol.addEventListener('click', function (event) {
+        if (event.detail === 0) pantulkanNav(tombol);
         var terbuka = nav.classList.toggle('terbuka');
         tombol.setAttribute('aria-expanded', terbuka ? 'true' : 'false');
       });
     }
 
-    var jalur = window.location.pathname.replace(/\/$/, '') || '/';
+    var jalur = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
     Array.prototype.forEach.call(document.querySelectorAll('#navigasi a'), function (a) {
-      var tujuan = a.getAttribute('href').replace(/\.html$/, '').replace(/\/$/, '') || '/';
-      if (tujuan === jalur || (tujuan !== '/' && jalur.indexOf(tujuan) === 0)) {
+      var hrefMentah = a.getAttribute('href') || '/';
+      var tujuan = hrefMentah.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+      var cocok = !a.classList.contains('nav-keluar-admin') &&
+        (tujuan === jalur || (tujuan !== '/' && jalur.indexOf(tujuan) === 0));
+
+      if (cocok) {
         a.classList.add('aktif');
         a.setAttribute('aria-current', 'page');
       }
+
+      a.addEventListener('animationend', function () {
+        a.classList.remove('nav-memantul');
+      });
+
+      a.addEventListener('pointerdown', function () {
+        pantulkanNav(a);
+      });
+
+      a.addEventListener('click', function (event) {
+        if (event.detail === 0) pantulkanNav(a);
+        if (kurangiGerak()) return;
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          a.target
+        ) {
+          return;
+        }
+        if (a.origin !== window.location.origin) return;
+
+        var jalurTujuan = a.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+        if (jalurTujuan === jalur && a.search === window.location.search && !a.hash) {
+          event.preventDefault();
+          pantulkanNav(a);
+          if (nav && nav.classList.contains('terbuka') && tombol) {
+            nav.classList.remove('terbuka');
+            tombol.setAttribute('aria-expanded', 'false');
+          }
+          return;
+        }
+
+        // Beri waktu 95ms (<= 120ms) agar squash terlihat sebelum berpindah, tanpa mengunci klik.
+        event.preventDefault();
+        if (timerNavigasi) clearTimeout(timerNavigasi);
+        var urlTujuan = a.href;
+        timerNavigasi = setTimeout(function () {
+          timerNavigasi = null;
+          window.location.assign(urlTujuan);
+        }, 95);
+      });
+    });
+  }
+
+  /* --- Prinsip UX 3: Rubber Banding pada Limit Scroll Vertikal ---------- */
+  function aturRubberBanding() {
+    var utama = document.querySelector('main.utama');
+    if (!utama) return;
+
+    var MAKS_PX = 18;
+    var SKALA_TAHANAN = 170;
+    var tarikan = 0;
+    var arahAktif = 0;
+    var timerLepas = null;
+    var timerBersih = null;
+    var sentuhAktif = false;
+    var sentuhAwalY = 0;
+
+    function sedangAbaikan(target) {
+      if (kurangiGerak()) return true;
+      if (document.body.classList.contains('sambutan-terbuka')) return true;
+      var nav = document.getElementById('navigasi');
+      if (nav && nav.classList.contains('terbuka') && target && nav.contains && nav.contains(target)) {
+        return true;
+      }
+      if (target && target.closest && target.closest('textarea, select, .bungkus-tabel, [contenteditable="true"]')) {
+        return true;
+      }
+      return false;
+    }
+
+    function batasScroll() {
+      var y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+      var tinggiDok = Math.max(
+        document.documentElement ? document.documentElement.scrollHeight : 0,
+        document.body ? document.body.scrollHeight : 0
+      );
+      var maks = Math.max(0, tinggiDok - window.innerHeight);
+      return {
+        diAtas: y <= 0.5,
+        diBawah: y >= maks - 1
+      };
+    }
+
+    function hitungRedaman(mentah) {
+      var tanda = mentah < 0 ? -1 : 1;
+      var nilai = MAKS_PX * (1 - Math.exp(-Math.abs(mentah) / SKALA_TAHANAN));
+      return Math.round(tanda * Math.min(MAKS_PX, nilai) * 100) / 100;
+    }
+
+    function terapkanGeser(px, halusSingkat) {
+      if (timerBersih) {
+        clearTimeout(timerBersih);
+        timerBersih = null;
+      }
+      utama.style.transition = halusSingkat ? 'transform 75ms ease-out' : 'none';
+      utama.style.transform = 'translate3d(0, ' + px + 'px, 0)';
+    }
+
+    function pantulBalik() {
+      if (timerLepas) {
+        clearTimeout(timerLepas);
+        timerLepas = null;
+      }
+      if (tarikan === 0 && !utama.style.transform) return;
+      tarikan = 0;
+      arahAktif = 0;
+      utama.style.transition = 'transform 250ms ease-out';
+      utama.style.transform = 'translate3d(0, 0, 0)';
+      if (timerBersih) clearTimeout(timerBersih);
+      timerBersih = setTimeout(function () {
+        utama.style.transform = '';
+        utama.style.transition = '';
+        timerBersih = null;
+      }, 270);
+    }
+
+    window.addEventListener('wheel', function (event) {
+      if (sedangAbaikan(event.target)) return;
+      var dy = event.deltaY;
+      if (!dy) return;
+      var batas = batasScroll();
+
+      if (batas.diAtas && dy < 0) {
+        if (arahAktif < 0) tarikan = 0;
+        arahAktif = 1;
+        tarikan = Math.min(900, tarikan + Math.abs(dy));
+        terapkanGeser(hitungRedaman(tarikan), true);
+      } else if (batas.diBawah && dy > 0) {
+        if (arahAktif > 0) tarikan = 0;
+        arahAktif = -1;
+        tarikan = Math.max(-900, tarikan - Math.abs(dy));
+        terapkanGeser(hitungRedaman(tarikan), true);
+      } else {
+        if (tarikan !== 0) pantulBalik();
+        return;
+      }
+
+      if (timerLepas) clearTimeout(timerLepas);
+      timerLepas = setTimeout(pantulBalik, 120);
+    }, { passive: true });
+
+    window.addEventListener('touchstart', function (event) {
+      if (event.touches.length !== 1 || sedangAbaikan(event.target)) {
+        sentuhAktif = false;
+        return;
+      }
+      sentuhAktif = true;
+      sentuhAwalY = event.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener('touchmove', function (event) {
+      if (!sentuhAktif || event.touches.length !== 1 || kurangiGerak()) return;
+      var kiniY = event.touches[0].clientY;
+      var selisih = kiniY - sentuhAwalY;
+      var batas = batasScroll();
+
+      if (batas.diAtas && selisih > 4) {
+        tarikan = selisih - 4;
+        arahAktif = 1;
+        terapkanGeser(hitungRedaman(tarikan), false);
+      } else if (batas.diBawah && selisih < -4) {
+        tarikan = selisih + 4;
+        arahAktif = -1;
+        terapkanGeser(hitungRedaman(tarikan), false);
+      } else {
+        sentuhAwalY = kiniY;
+        if (tarikan !== 0) pantulBalik();
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', function () {
+      sentuhAktif = false;
+      pantulBalik();
+    }, { passive: true });
+
+    window.addEventListener('touchcancel', function () {
+      sentuhAktif = false;
+      pantulBalik();
+    }, { passive: true });
+  }
+
+  /* --- Prinsip UX 5: Hero Liquid Glass Tilt Halus ----------------------- */
+  function aturHeroInteraktif() {
+    var hero = document.querySelector('section.hero');
+    if (!hero) return;
+    var panggung = document.getElementById('heroGambar') || hero.querySelector('.hero-gambar');
+    if (!panggung) return;
+
+    var rafId = null;
+
+    function bolehTilt() {
+      if (kurangiGerak()) return false;
+      if (window.innerWidth < 860) return false;
+      return Boolean(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    }
+
+    function resetTilt() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      panggung.style.transition = 'transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+      panggung.style.transform = '';
+    }
+
+    hero.addEventListener('pointermove', function (event) {
+      if (!bolehTilt()) return;
+      var rect = hero.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      var nx = (event.clientX - rect.left) / rect.width - 0.5;
+      var ny = (event.clientY - rect.top) / rect.height - 0.5;
+      var rotY = Math.max(-2.5, Math.min(2.5, nx * 5));
+      var rotX = Math.max(-2.5, Math.min(2.5, -ny * 5));
+
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(function () {
+        panggung.style.transition = 'transform 90ms ease-out, box-shadow 220ms ease-out';
+        panggung.style.transform =
+          'perspective(900px) translate3d(0, -4px, 0) rotateX(' +
+          rotX.toFixed(2) +
+          'deg) rotateY(' +
+          rotY.toFixed(2) +
+          'deg)';
+        rafId = null;
+      });
+    });
+
+    hero.addEventListener('pointerleave', resetTilt);
+    window.addEventListener('resize', function () {
+      if (!bolehTilt() && panggung.style.transform) resetTilt();
     });
   }
 
@@ -249,6 +701,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     aturNavigasi();
     aturTahun();
+    aturRubberBanding();
+    aturHeroInteraktif();
     siapkanHalaman();
   });
 
@@ -261,6 +715,12 @@
     tanggalManis: tanggalManis,
     el: el,
     lencanaContoh: lencanaContoh,
-    tampilkanGalat: tampilkanGalat
+    tampilkanGalat: tampilkanGalat,
+    kurangiGerak: kurangiGerak,
+    buatMemuatTitik: buatMemuatTitik,
+    setTombolMemuat: setTombolMemuat,
+    tandaiKolomSalah: tandaiKolomSalah,
+    hapusKolomSalah: hapusKolomSalah,
+    picuGetar: picuGetar
   };
 })();
