@@ -62,11 +62,11 @@
 
           var nama = document.createElement('strong');
           nama.textContent = item.nama || 'Anonim';
-          nama.style.color = 'var(--cokelat-tua)';
+          nama.style.color = 'var(--cokelat)';
 
           var rating = document.createElement('span');
           rating.textContent = bintang(item.rating);
-          rating.style.color = '#c79b00';
+          rating.style.color = 'var(--kuning)';
           rating.setAttribute('aria-label', 'Rating ' + item.rating + ' dari 5');
 
           judul.appendChild(nama);

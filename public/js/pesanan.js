@@ -30,6 +30,7 @@
   var kotakPersetujuan = persetujuanInput ? persetujuanInput.closest('.persetujuan') : null;
 
   var alamatKantorKotak = document.getElementById('alamatKantor');
+  var tautanLokasiKantor = document.getElementById('tautanLokasiKantor');
   var perkiraanSubtotal = document.getElementById('perkiraanSubtotal');
   var perkiraanOngkir = document.getElementById('perkiraanOngkir');
   var perkiraanTotal = document.getElementById('perkiraanTotal');
@@ -89,6 +90,12 @@
     return (konfig && konfig.alamatKantor) || '-';
   }
 
+  function urlAlamatKantor() {
+    var konfig = konfigTersimpan && konfigTersimpan.pengiriman;
+    var url = konfig && typeof konfig.alamatKantorUrl === 'string' ? konfig.alamatKantorUrl.trim() : '';
+    return /^https?:\/\//i.test(url) ? url : '';
+  }
+
   function labelMetode(metode) {
     if (metode === 'antar') return 'Antar ke lokasi pembeli';
     if (metode === 'jemput') return 'Jemput sendiri di kantor';
@@ -107,6 +114,16 @@
     }
 
     if (alamatKantorKotak) alamatKantorKotak.textContent = teksAlamatKantor();
+    if (tautanLokasiKantor) {
+      var urlKantor = urlAlamatKantor();
+      if (metode === 'jemput' && urlKantor) {
+        tautanLokasiKantor.href = urlKantor;
+        tautanLokasiKantor.hidden = false;
+      } else {
+        tautanLokasiKantor.removeAttribute('href');
+        tautanLokasiKantor.hidden = true;
+      }
+    }
   }
 
   function perbaruiRingkasan() {

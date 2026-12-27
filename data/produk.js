@@ -96,8 +96,9 @@ module.exports = {
    * yang sama di server maupun tampilan (public/js/ongkir.js).
    */
   pengiriman: {
-    // Ganti dengan alamat resmi kantor/pusat produksi sebelum website dipublikasikan.
-    alamatKantor: 'ALAMAT KANTOR (isi dengan alamat resmi)',
+    // Alamat kantor pengambilan pesanan metode jemput beserta tautan Google Maps.
+    alamatKantor: 'Pabrik Tahu dan Tempe Super Sumber Sari, Ipilo, Kecamatan Kota Timur, Kota Gorontalo',
+    alamatKantorUrl: 'https://share.google/J2lbc6HCho4NWb6lh',
     // Jarak terjauh yang dilayani, dalam kilometer.
     jarakMaksKm: 100,
     // Tarif berdasarkan batas jarak menaik (kilometer terjauh pada baris tersebut).

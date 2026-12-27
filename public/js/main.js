@@ -413,12 +413,26 @@
       });
   }
 
-  /* --- Prinsip UX 1: Navigasi & Squash and Stretch ---------------------- */
+  /* --- Revisi 3: Navigasi & Squash and Stretch -------------------------- */
+  function adalahKlikKhusus(event, a) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return true;
+    if (typeof event.button === 'number' && event.button !== 0) return true;
+    if (a) {
+      if (a.target && a.target !== '_self') return true;
+      if (a.hasAttribute('download')) return true;
+      var href = a.getAttribute('href') || '';
+      if (!href || href.charAt(0) === '#' || /^(mailto:|tel:|javascript:)/i.test(href)) return true;
+      if (a.origin !== window.location.origin) return true;
+    }
+    return false;
+  }
+
   function pantulkanNav(elemen) {
     if (!elemen || kurangiGerak()) return;
     elemen.classList.remove('nav-memantul');
     void elemen.offsetWidth;
     elemen.classList.add('nav-memantul');
+    elemen._waktuPantul = Date.now();
   }
 
   function aturNavigasi() {
@@ -429,14 +443,17 @@
       tombol.addEventListener('animationend', function () {
         tombol.classList.remove('nav-memantul');
       });
-      tombol.addEventListener('pointerdown', function () {
+      tombol.addEventListener('pointerdown', function (event) {
+        if (adalahKlikKhusus(event, null)) return;
         pantulkanNav(tombol);
       });
     }
 
     if (tombol && nav) {
       tombol.addEventListener('click', function (event) {
-        if (event.detail === 0) pantulkanNav(tombol);
+        if (!tombol._waktuPantul || Date.now() - tombol._waktuPantul > 340) {
+          pantulkanNav(tombol);
+        }
         var terbuka = nav.classList.toggle('terbuka');
         tombol.setAttribute('aria-expanded', terbuka ? 'true' : 'false');
       });
@@ -458,45 +475,40 @@
         a.classList.remove('nav-memantul');
       });
 
-      a.addEventListener('pointerdown', function () {
+      a.addEventListener('pointerdown', function (event) {
+        if (kurangiGerak() || adalahKlikKhusus(event, a)) return;
         pantulkanNav(a);
       });
 
       a.addEventListener('click', function (event) {
-        if (event.detail === 0) pantulkanNav(a);
-        if (kurangiGerak()) return;
-        if (
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey ||
-          a.target
-        ) {
+        if (kurangiGerak() || event.defaultPrevented || adalahKlikKhusus(event, a)) {
           return;
         }
-        if (a.origin !== window.location.origin) return;
+
+        if (!a._waktuPantul || Date.now() - a._waktuPantul > 350) {
+          pantulkanNav(a);
+        }
 
         var jalurTujuan = a.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
         if (jalurTujuan === jalur && a.search === window.location.search && !a.hash) {
           event.preventDefault();
-          pantulkanNav(a);
           if (nav && nav.classList.contains('terbuka') && tombol) {
-            nav.classList.remove('terbuka');
-            tombol.setAttribute('aria-expanded', 'false');
+            setTimeout(function () {
+              nav.classList.remove('terbuka');
+              tombol.setAttribute('aria-expanded', 'false');
+            }, 130);
           }
           return;
         }
 
-        // Beri waktu 95ms (<= 120ms) agar squash terlihat sebelum berpindah, tanpa mengunci klik.
+        // Tunda navigasi 130ms (<= 140ms) agar fase menyusut & mulai meregang terlihat jelas.
         event.preventDefault();
         if (timerNavigasi) clearTimeout(timerNavigasi);
         var urlTujuan = a.href;
         timerNavigasi = setTimeout(function () {
           timerNavigasi = null;
           window.location.assign(urlTujuan);
-        }, 95);
+        }, 130);
       });
     });
   }
@@ -639,12 +651,16 @@
     }, { passive: true });
   }
 
-  /* --- Prinsip UX 5: Hero Liquid Glass Tilt Halus ----------------------- */
+  /* --- Revisi 2: Hero Liquid Glass, Parallax 4-Lapisan & Depth of Field - */
   function aturHeroInteraktif() {
     var hero = document.querySelector('section.hero');
     if (!hero) return;
-    var panggung = document.getElementById('heroGambar') || hero.querySelector('.hero-gambar');
-    if (!panggung) return;
+    var latar = document.getElementById('heroLatar') || hero.querySelector('.hero-latar');
+    var panggungGambar = document.getElementById('heroGambar') || hero.querySelector('.hero-gambar');
+    var kacaGambar = document.getElementById('heroGambarKaca') || hero.querySelector('.hero-gambar-kaca');
+    var fotoProduk = document.getElementById('heroFotoProduk') || (panggungGambar && panggungGambar.querySelector('img'));
+    var daftarLencana = hero.querySelectorAll('.hero-lencana-melayang');
+    if (!panggungGambar) return;
 
     var rafId = null;
 
@@ -659,8 +675,14 @@
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      panggung.style.transition = 'transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms cubic-bezier(0.2, 0.8, 0.2, 1)';
-      panggung.style.transform = '';
+      hero.classList.remove('hero-hover-aktif');
+      if (latar) latar.style.transform = '';
+      panggungGambar.style.transform = '';
+      if (kacaGambar) kacaGambar.style.boxShadow = '';
+      if (fotoProduk) fotoProduk.style.transform = '';
+      Array.prototype.forEach.call(daftarLencana, function (lencana) {
+        lencana.style.transform = '';
+      });
     }
 
     hero.addEventListener('pointermove', function (event) {
@@ -668,27 +690,60 @@
       var rect = hero.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
 
-      var nx = (event.clientX - rect.left) / rect.width - 0.5;
-      var ny = (event.clientY - rect.top) / rect.height - 0.5;
-      var rotY = Math.max(-2.5, Math.min(2.5, nx * 5));
-      var rotX = Math.max(-2.5, Math.min(2.5, -ny * 5));
+      var px = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+      var py = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+      var nx = px / rect.width - 0.5;
+      var ny = py / rect.height - 0.5;
+
+      // Tilt maksimal: rotateY ±6deg, rotateX ±5deg; panel naik translateY(-7px)
+      var rotY = Math.max(-6, Math.min(6, nx * 12));
+      var rotX = Math.max(-5, Math.min(5, -ny * 10));
+
+      // Parallax antarlapisan: latar berlawanan (±9px/±7px), foto sedang (±6px/±5px, Z=42px), badge terkuat (±11px/±9px, Z=64px)
+      var latarX = (-nx * 18).toFixed(2);
+      var latarY = (-ny * 14).toFixed(2);
+      var fotoX = (nx * 12).toFixed(2);
+      var fotoY = (ny * 10).toFixed(2);
+      var lencanaX = (nx * 22).toFixed(2);
+      var lencanaY = (ny * 18).toFixed(2);
+      var bayangX = (-nx * 14).toFixed(1);
+      var bayangY = (20 - ny * 8).toFixed(1);
 
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(function () {
-        panggung.style.transition = 'transform 90ms ease-out, box-shadow 220ms ease-out';
-        panggung.style.transform =
-          'perspective(900px) translate3d(0, -4px, 0) rotateX(' +
-          rotX.toFixed(2) +
-          'deg) rotateY(' +
-          rotY.toFixed(2) +
-          'deg)';
+        hero.classList.add('hero-hover-aktif');
+        hero.style.setProperty('--kilau-x', Math.round(px) + 'px');
+        hero.style.setProperty('--kilau-y', Math.round(py) + 'px');
+
+        if (latar) {
+          latar.style.transform = 'translate3d(' + latarX + 'px, ' + latarY + 'px, 0) scale(1.04)';
+        }
+
+        panggungGambar.style.transform =
+          'translate3d(0, -7px, 0) rotateX(' + rotX.toFixed(2) + 'deg) rotateY(' + rotY.toFixed(2) + 'deg)';
+
+        if (kacaGambar) {
+          kacaGambar.style.boxShadow =
+            bayangX + 'px ' + bayangY + 'px 38px rgba(74, 44, 29, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)';
+        }
+
+        if (fotoProduk) {
+          fotoProduk.style.transform =
+            'translate3d(' + fotoX + 'px, ' + fotoY + 'px, 42px) scale(1.04)';
+        }
+
+        Array.prototype.forEach.call(daftarLencana, function (lencana) {
+          lencana.style.transform =
+            'translate3d(' + lencanaX + 'px, ' + lencanaY + 'px, 64px)';
+        });
+
         rafId = null;
       });
     });
 
     hero.addEventListener('pointerleave', resetTilt);
     window.addEventListener('resize', function () {
-      if (!bolehTilt() && panggung.style.transform) resetTilt();
+      if (!bolehTilt() && hero.classList.contains('hero-hover-aktif')) resetTilt();
     });
   }
 
