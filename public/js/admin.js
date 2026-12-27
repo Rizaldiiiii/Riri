@@ -8,7 +8,6 @@
   var kataSandiInput = document.getElementById('kataSandi');
   var tombolMasuk = document.getElementById('tombolMasuk');
   var tombolMuat = document.getElementById('tombolMuat');
-  var pesanMasuk = document.getElementById('pesanMasuk');
   var pesanDasbor = document.getElementById('pesanDasbor');
 
   var STATUS_SAH = ['baru', 'diproses', 'selesai'];
@@ -497,24 +496,15 @@
   }
 
   kataSandiInput.addEventListener('input', function () {
-    if (kataSandiInput.value) {
-      BFB.hapusKolomSalah(kataSandiInput, { kunci: 'kataSandiAdmin' });
-      if (pesanMasuk.classList.contains('pesan-galat')) {
-        pesanMasuk.className = 'pesan';
-        pesanMasuk.textContent = '';
-      }
-    }
+    BFB.hapusKolomSalah(kataSandiInput, { kunci: 'kataSandiAdmin' });
   });
 
   formulirMasuk.addEventListener('submit', function (event) {
     event.preventDefault();
-    pesanMasuk.className = 'pesan';
-    pesanMasuk.textContent = '';
     var kataSandi = kataSandiInput.value;
 
     if (!kataSandi) {
-      BFB.tandaiKolomSalah(kataSandiInput, 'Kata sandi admin wajib diisi.', { kunci: 'kataSandiAdmin' });
-      tampilkan(pesanMasuk, 'pesan-galat', 'Kata sandi wajib diisi.');
+      BFB.tandaiKolomSalah(kataSandiInput, 'Kata sandi wajib diisi.', { kunci: 'kataSandiAdmin' });
       kataSandiInput.focus();
       return;
     }
@@ -528,13 +518,13 @@
       body: JSON.stringify({ kataSandi: kataSandi })
     })
       .then(function () {
+        BFB.hapusKolomSalah(kataSandiInput, { kunci: 'kataSandiAdmin' });
         formulirMasuk.reset();
         return tampilkanDasbor();
       })
       .catch(function (err) {
         var pesanGalat = err.message || 'Gagal masuk.';
         BFB.tandaiKolomSalah(kataSandiInput, pesanGalat, { kunci: 'kataSandiAdmin' });
-        tampilkan(pesanMasuk, 'pesan-galat', pesanGalat);
         kataSandiInput.focus();
       })
       .finally(function () {
