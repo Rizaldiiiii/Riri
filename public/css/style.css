@@ -281,8 +281,7 @@ textarea:focus-visible {
 
 /* --- Bagian halaman ---------------------------------------------------- */
 .utama {
-  padding: 20px 0 48px;
-  will-change: auto;
+  padding-block: 20px 48px;
 }
 
 .bagian { margin: 0 0 32px; min-width: 0; }
